@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MIDI Transport Simulator</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        :root {
+            --bg-dark: #042157;
+            --accent-cyan: #00a2a7;
+            --success-green: #bae793;
+            --error-red: #ff4d4d;
+            --text-light: #f0f4f8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #app-container {
+            width: 90%;
+            max-width: 800px;
+            text-align: center;
+        }
+
+        /* Screen/Scenario Area */
+        #display-screen {
+            background: rgba(0, 0, 0, 0.4);
+            border: 2px solid var(--accent-cyan);
+            border-radius: 12px;
+            padding: 40px;
+            margin-bottom: 30px;
+            min-height: 200px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 20px rgba(0, 162, 167, 0.2);
+            transition: all 0.3s ease;
+        }
+
+        .scenario-text {
+            font-size: 1.4rem;
+            font-weight: 300;
+            line-height: 1.4;
+            margin-bottom: 20px;
+        }
+
+        /* Controls Area */
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 15px;
+        }
+
+        .transport-btn {
+            background: transparent;
+            border: 2px solid var(--accent-cyan);
+            color: var(--accent-cyan);
+            padding: 15px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .transport-btn:hover {
+            background: rgba(0, 162, 167, 0.1);
+            transform: translateY(-2px);
+        }
+
+        /* State Classes */
+        .btn-correct {
+            background-color: var(--success-green) !important;
+            border-color: var(--success-green) !important;
+            color: var(--bg-dark) !important;
+            box-shadow: 0 0 15px var(--success-green);
+        }
+
+        .btn-wrong {
+            border-color: var(--error-red) !important;
+            color: var(--error-red) !important;
+            animation: shake 0.4s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .progress-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            height: 4px;
+            background: var(--accent-cyan);
+            transition: width 0.3s ease;
+        }
+
+        .feedback-icon { margin-top: 15px; opacity: 0; transition: opacity 0.3s; }
+        .visible { opacity: 1; }
+    </style>
+</head>
+<body>
+
+    <div class="progress-bar" id="progress"></div>
+
+    <div id="app-container">
+        <div id="display-screen">
+            <div id="scenario-content" class="scenario-text">Initializing System...</div>
+            <div id="feedback-icon" class="feedback-icon"></div>
+        </div>
+
+        <div class="controls-grid">
+            <button class="transport-btn" onclick="app.checkAnswer('5-Pin DIN')">
+                <i data-lucide="cable"></i> 5-Pin DIN
+            </button>
+            <button class="transport-btn" onclick="app.checkAnswer('USB MIDI')">
+                <i data-lucide="usb"></i> USB MIDI
+            </button>
+            <button class="transport-btn" onclick="app.checkAnswer('RTP-MIDI')">
+                <i data-lucide="network"></i> RTP-MIDI
+            </button>
+            <button class="transport-btn" onclick="app.checkAnswer('Web MIDI')">
+                <i data-lucide="globe"></i> Web MIDI
+            </button>
+            <button class="transport-btn" onclick="app.checkAnswer('BLE-MIDI')">
+                <i data-lucide="bluetooth"></i> BLE-MIDI
+            </button>
+        </div>
+    </div>
+
+    <script>
+        class MIDISimulator {
+            constructor() {
+                this.scenarios = [
+                    { q: "Connect a classic 1983 synthesizer to a sound module safely without grounding noise.", a: "5-Pin DIN" },
+                    { q: "Battery-powered mobile setup with an iPad; avoid cable clutter entirely.", a: "BLE-MIDI" },
+                    { q: "Massive theme park setup; devices located hundreds of meters apart.", a: "RTP-MIDI" },
+                    { q: "Play an online cloud-based synth directly from your browser without drivers.", a: "Web MIDI" },
+                    { q: "Plug-and-play connection to computer handling multiple virtual ports and high speed.", a: "USB MIDI" }
+                ];
+                this.currentIndex = 0;
+                this.audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                this.init();
+            }
+
+            init() {
+                lucide.createIcons();
+                this.renderScenario();
+            }
+
+            renderScenario() {
+                if (this.currentIndex >= this.scenarios.length) {
+                    document.getElementById('scenario-content').innerHTML = "COMPLETED<br><small>All connections established.</small>";
+                    document.getElementById('feedback-icon').innerHTML = '<i data-lucide="check-circle-2" color="#bae793" size="48"></i>';
+                    document.getElementById('feedback-icon').classList.add('visible');
+                    lucide.createIcons();
+                    return;
+                }
+                const screen = document.getElementById('scenario-content');
+                screen.textContent = this.scenarios[this.currentIndex].q;
+                document.getElementById('progress').style.width = `${(this.currentIndex / this.scenarios.length) * 100}%`;
+                document.getElementById('feedback-icon').classList.remove('visible');
+            }
+
+            checkAnswer(choice) {
+                const isCorrect = choice === this.scenarios[this.currentIndex].a;
+                const btn = Array.from(document.querySelectorAll('.transport-btn')).find(b => b.innerText.includes(choice));
+
+                if (isCorrect) {
+                    this.playSound(true);
+                    btn.classList.add('btn-correct');
+                    document.getElementById('feedback-icon').innerHTML = '<i data-lucide="check" color="#bae793" size="48"></i>';
+                    document.getElementById('feedback-icon').classList.add('visible');
+                    lucide.createIcons();
+                    
+                    setTimeout(() => {
+                        btn.classList.remove('btn-correct');
+                        this.currentIndex++;
+                        this.renderScenario();
+                    }, 1200);
+                } else {
+                    this.playSound(false);
+                    btn.classList.add('btn-wrong');
+                    setTimeout(() => btn.classList.remove('btn-wrong'), 400);
+                }
+            }
+
+            playSound(success) {
+                const osc = this.audioCtx.createOscillator();
+                const gain = this.audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(this.audioCtx.destination);
+
+                if (success) {
+                    // Chime Effect
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(523.25, this.audioCtx.currentTime); // C5
+                    osc.frequency.exponentialRampToValueAtTime(880, this.audioCtx.currentTime + 0.1); // A5
+                    gain.gain.setValueAtTime(0.3, this.audioCtx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.01, this.audioCtx.currentTime + 0.4);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + 0.4);
+                } else {
+                    // Buzz Effect
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(110, this.audioCtx.currentTime); // A2
+                    gain.gain.setValueAtTime(0.2, this.audioCtx.currentTime);
+                    gain.gain.linearRampToValueAtTime(0.01, this.audioCtx.currentTime + 0.2);
+                    osc.start();
+                    osc.stop(this.audioCtx.currentTime + 0.2);
+                }
+            }
+        }
+
+        const app = new MIDISimulator();
+    </script>
+</body>
+</html>
